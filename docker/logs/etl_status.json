@@ -1,0 +1,10 @@
+{
+    "mysql_init": true,
+    "extract": true,
+    "transform": true,
+    "load_staging": true,
+    "load_dims_facts": true,
+    "create_olap_cubes": true,
+    "error": null,
+    "last_run": "2025-12-05 05:09:41.343485"
+}

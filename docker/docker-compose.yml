@@ -1,0 +1,296 @@
+services:
+    mysql:
+        image: mysql:8
+        container_name: mysql_dwh
+        environment:
+            MYSQL_ROOT_PASSWORD: root
+            MYSQL_DATABASE: dwh_project
+        ports:
+            - '3307:3306'
+        volumes:
+            - ./mysql-init-core:/docker-entrypoint-initdb.d
+        networks:
+            - dwh_network
+        healthcheck:
+            test:
+                [
+                    'CMD',
+                    'mysqladmin',
+                    'ping',
+                    '-h',
+                    'localhost',
+                    '-uroot',
+                    '-proot',
+                ]
+            interval: 10s
+            timeout: 5s
+            retries: 10
+
+    mysql_mart:
+        image: mysql:8
+        container_name: mysql_dwh_mart
+        environment:
+            MYSQL_ROOT_PASSWORD: root
+            MYSQL_DATABASE: dwh_project_mart
+        ports:
+            - '3308:3306'
+        volumes:
+            - ./mysql-init-mart:/docker-entrypoint-initdb.d
+        networks:
+            - dwh_network
+        healthcheck:
+            test:
+                [
+                    'CMD',
+                    'mysqladmin',
+                    'ping',
+                    '-h',
+                    'localhost',
+                    '-uroot',
+                    '-proot',
+                ]
+            interval: 10s
+            timeout: 5s
+            retries: 10
+
+    mysql_olap:
+        image: mysql:8
+        container_name: mysql_dwh_olap
+        environment:
+            MYSQL_ROOT_PASSWORD: root
+            MYSQL_DATABASE: dwh_project_olap
+        ports:
+            - '3309:3306'
+        volumes:
+            - ./mysql-init-olap:/docker-entrypoint-initdb.d
+        networks:
+            - dwh_network
+        healthcheck:
+            test:
+                [
+                    'CMD',
+                    'mysqladmin',
+                    'ping',
+                    '-h',
+                    'localhost',
+                    '-uroot',
+                    '-proot',
+                ]
+            interval: 10s
+            timeout: 5s
+            retries: 10
+
+    etl_service:
+        build:
+            context: ..
+            dockerfile: docker/etl/Dockerfile
+        container_name: etl_service
+        volumes:
+            - ../etl:/app/etl
+            - ../data_lake:/app/data_lake
+            - ../dashboard:/app/dashboard
+            - ../scrapping:/app/scrapping
+            - ./logs:/app/logs
+            - ../ml:/app/ml
+            - ../database:/app/database
+            - /var/run/docker.sock:/var/run/docker.sock
+        depends_on:
+            mysql:
+                condition: service_healthy
+            mysql_mart:
+                condition: service_healthy
+            mysql_olap:
+                condition: service_healthy
+        environment:
+            MYSQL_HOST: mysql
+            MYSQL_PORT: 3306
+            MYSQL_USER: root
+            MYSQL_PASSWORD: root
+
+            MYSQL_CORE_DB: dwh_project
+            MYSQL_CLEAN_DB: dwh_project_cleansing
+
+            MYSQL_MART_HOST: mysql_mart
+            MYSQL_MART_PORT: 3306
+            MYSQL_MART_DB: dwh_project_mart
+
+            MYSQL_OLAP_HOST: mysql_olap
+            MYSQL_OLAP_PORT: 3306
+            MYSQL_OLAP_DB: dwh_project_olap
+        networks:
+            - dwh_network
+        command: 'tail -f /dev/null'
+
+    streamlit:
+        build:
+            context: ..
+            dockerfile: docker/etl/Dockerfile
+        container_name: streamlit_dashboard
+        ports:
+            - '8501:8501'
+        volumes:
+            - ../dashboard:/app/dashboard
+            - ./logs:/app/logs
+        depends_on:
+            mysql_olap:
+                condition: service_healthy
+            etl_service:
+                condition: service_started
+        environment:
+            MYSQL_HOST: mysql_olap
+            MYSQL_PORT: 3306
+            MYSQL_USER: root
+            MYSQL_PASSWORD: root
+            MYSQL_DB: dwh_project_olap
+        networks:
+            - dwh_network
+        command: streamlit run dashboard/app.py --server.port=8501 --server.address=0.0.0.0
+        restart: unless-stopped
+
+    ml_rf_streamlit:
+        build:
+            context: ..
+            dockerfile: docker/etl/Dockerfile
+        container_name: streamlit_ml_rf
+        ports:
+            - '8502:8502'
+        volumes:
+            - ../ml:/app/ml
+            - ./logs:/app/logs
+        depends_on:
+            mysql_mart:
+                condition: service_healthy
+            etl_service:
+                condition: service_started
+        environment:
+            MYSQL_HOST: mysql_mart
+            MYSQL_PORT: 3306
+            MYSQL_USER: bi_reader
+            MYSQL_PASSWORD: bi_read_pass
+            MYSQL_DB: dwh_project_mart
+            MART_KINERJA_TABLE: mart_kinerja_klien
+            MART_VOL_TABLE: mart_volatilitas_saham
+            STREAMLIT_SERVER_FILE_WATCHER_TYPE: none
+        networks:
+            - dwh_network
+        command: streamlit run ml/app_rf.py --server.port=8502 --server.address=0.0.0.0
+        restart: unless-stopped
+
+    ml_lstm_streamlit:
+        build:
+            context: ..
+            dockerfile: docker/etl/Dockerfile
+        container_name: streamlit_ml_lstm
+        ports:
+            - '8503:8503'
+        volumes:
+            - ../ml:/app/ml
+            - ./logs:/app/logs
+        depends_on:
+            mysql_olap:
+                condition: service_healthy
+            etl_service:
+                condition: service_started
+        environment:
+            MYSQL_HOST: mysql_mart
+            MYSQL_PORT: 3306
+            MYSQL_USER: bi_reader
+            MYSQL_PASSWORD: bi_read_pass
+            MYSQL_DB: dwh_project_mart
+            MART_TABLE: mart_saham_harian
+
+        networks:
+            - dwh_network
+        command: streamlit run ml/app_lstm.py --server.port=8503 --server.address=0.0.0.0
+        restart: unless-stopped
+
+    phpmyadmin:
+        image: phpmyadmin/phpmyadmin
+        container_name: phpmyadmin_dwh
+        restart: always
+        ports:
+            - '127.0.0.1:8089:80'
+        environment:
+            PMA_HOST: mysql
+        depends_on:
+            mysql:
+                condition: service_healthy
+        networks:
+            - dwh_network
+
+    phpmyadmin_mart:
+        image: phpmyadmin/phpmyadmin
+        container_name: phpmyadmin_mart
+        restart: always
+        ports:
+            - '127.0.0.1:8090:80'
+        environment:
+            PMA_HOST: mysql_mart
+        depends_on:
+            mysql_mart:
+                condition: service_healthy
+        networks:
+            - dwh_network
+
+    phpmyadmin_olap:
+        image: phpmyadmin/phpmyadmin
+        container_name: phpmyadmin_olap
+        restart: always
+        ports:
+            - '127.0.0.1:8091:80'
+        environment:
+            PMA_HOST: mysql_olap
+        depends_on:
+            mysql_olap:
+                condition: service_healthy
+        networks:
+            - dwh_network
+
+    airflow:
+        build:
+            context: ..
+            dockerfile: docker/airflow/Dockerfile
+        container_name: airflow_dwh
+        depends_on:
+            mysql:
+                condition: service_healthy
+        environment:
+            AIRFLOW__CORE__EXECUTOR: SequentialExecutor
+            AIRFLOW__CORE__LOAD_EXAMPLES: 'False'
+            AIRFLOW_UID: '50000'
+            AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: mysql+mysqlconnector://root:root@mysql:3306/airflow_db
+            AIRFLOW__SMTP__SMTP_HOST: smtp.mailtrap.io
+            AIRFLOW__SMTP__SMTP_STARTTLS: 'True'
+            AIRFLOW__SMTP__SMTP_SSL: 'False'
+            AIRFLOW__SMTP__SMTP_USER: ed941ca05160b2
+            AIRFLOW__SMTP__SMTP_PASSWORD: 2b0118d6d2aa05
+            AIRFLOW__SMTP__SMTP_PORT: 2525
+            AIRFLOW__SMTP__SMTP_MAIL_FROM: airflow@dwh-project.local
+        volumes:
+            - ../airflow/dags:/opt/airflow/dags
+            - ../etl:/app/etl
+            - ../data_lake:/app/data_lake
+            - ../ml:/app/ml
+            - ./logs:/app/logs
+            - ../database:/app/database
+            - /var/run/docker.sock:/var/run/docker.sock
+        ports:
+            - '8080:8080'
+        networks:
+            - dwh_network
+        command: >
+            bash -c "
+            echo '=== Step 1: airflow db init ===' ;
+            airflow db init || echo 'db init failed or already initialized, continue...' ;
+            echo '=== Step 2: airflow db migrate ===' ;
+            airflow db migrate || echo 'db migrate failed or not needed, continue...' ;
+            echo '=== Step 3: create admin user ===' ;
+            airflow users create --username admin --password admin --firstname Ghani --lastname Admin --role Admin --email ghani@example.com || echo 'User already exists, skip' ;
+            echo '=== Step 4: start webserver & scheduler ===' ;
+            airflow webserver -p 8080 --hostname 0.0.0.0 &
+            airflow scheduler
+            "
+
+networks:
+    dwh_network:
+        driver: bridge

@@ -1,0 +1,16 @@
+# Python
+.venv/
+__pycache__/
+*.pyc
+
+# ML / Torch
+*.pt
+*.pth
+*.onnx
+
+# Database dump
+*.sql
+
+# OS
+.DS_Store
+Thumbs.db

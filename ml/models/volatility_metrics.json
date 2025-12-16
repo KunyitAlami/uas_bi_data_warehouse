@@ -1,0 +1,20 @@
+{
+  "roc_auc": 0.9137931034482759,
+  "threshold_quantile": 0.7,
+  "threshold_value": 55.762273901808506,
+  "confusion_matrix": [
+    [
+      28,
+      1
+    ],
+    [
+      3,
+      2
+    ]
+  ],
+  "label_distribution": {
+    "0": 117,
+    "1": 51
+  },
+  "rows": 168
+}

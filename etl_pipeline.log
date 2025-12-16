@@ -1,0 +1,12 @@
+2025-12-05 23:13:18,360 - INFO - ============================================================
+2025-12-05 23:13:18,360 - INFO - ETL PIPELINE WITH OLAP CUBES & DATA MART (3 DB)
+2025-12-05 23:13:18,360 - INFO - Started at: 2025-12-05 23:13:18.360479
+2025-12-05 23:13:18,360 - INFO - ============================================================
+2025-12-05 23:13:18,360 - INFO - ============================================================
+2025-12-05 23:13:18,360 - INFO - STEP 0: MySQL Schema Initialization (3 DB)
+2025-12-05 23:13:18,360 - INFO - ============================================================
+2025-12-05 23:13:18,360 - INFO - Attempt 1/30: Checking MySQL connection...
+2025-12-05 23:13:21,119 - WARNING - MySQL not ready: 2005 (HY000): Unknown MySQL server host 'mysql_dwh' (11001)
+2025-12-05 23:13:23,128 - INFO - Attempt 2/30: Checking MySQL connection...
+2025-12-05 23:13:25,838 - WARNING - MySQL not ready: 2005 (HY000): Unknown MySQL server host 'mysql_dwh' (11001)
+2025-12-05 23:13:27,844 - INFO - Attempt 3/30: Checking MySQL connection...

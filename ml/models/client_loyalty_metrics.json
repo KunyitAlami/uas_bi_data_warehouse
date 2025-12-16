@@ -1,0 +1,34 @@
+{
+  "roc_auc": 0.531215514708283,
+  "confusion_matrix": [
+    [
+      705,
+      138
+    ],
+    [
+      452,
+      93
+    ]
+  ],
+  "label_distribution": {
+    "0": 4225,
+    "1": 2711
+  },
+  "rows": 6936,
+  "feature_cols": [
+    "tahun",
+    "jumlah_investasi",
+    "total_nominal_investasi",
+    "avg_return_rate",
+    "min_return_rate",
+    "max_return_rate",
+    "jumlah_transaksi",
+    "total_nilai_transaksi",
+    "avg_harga_beli",
+    "lokasi"
+  ],
+  "filters": {
+    "tipe_klien": "Investor",
+    "threshold": 0.7
+  }
+}
